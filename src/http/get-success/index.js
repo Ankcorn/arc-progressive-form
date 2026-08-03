@@ -2,17 +2,18 @@ const arc = require('@architect/functions');
 
 exports.handler = async function http (req) {
 
-  console.log(req.queryStringParameters.email);
-  const { accounts } = await arc.tables()
-  const account = await accounts.get({ email: req.queryStringParameters.email });
-  console.log(account)
-  return {
-    statusCode: 200,
-    headers: {
-      'cache-control': 'no-cache, no-store, must-revalidate, max-age=0, s-maxage=0',
-      'content-type': 'text/html; charset=utf8'
-    },
-    body: `
+  const email = req.queryStringParameters && req.queryStringParameters.email;
+  try {
+    const { accounts } = await arc.tables()
+    const account = await accounts.get({ email });
+    console.log(JSON.stringify({ event: 'account_lookup', outcome: account ? 'found' : 'not_found', email: email ? 'present' : 'missing' }))
+    return {
+      statusCode: 200,
+      headers: {
+        'cache-control': 'no-cache, no-store, must-revalidate, max-age=0, s-maxage=0',
+        'content-type': 'text/html; charset=utf8'
+      },
+      body: `
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -79,5 +80,13 @@ exports.handler = async function http (req) {
 </body>
 </html>
 `
+    }
+  } catch (err) {
+    console.error(JSON.stringify({ event: 'account_lookup', outcome: 'error', email: email ? 'present' : 'missing', error: err.message, stack: err.stack }))
+    return {
+      statusCode: 500,
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ error: 'Failed to load account' })
+    }
   }
 }
